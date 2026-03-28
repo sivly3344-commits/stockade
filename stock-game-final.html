@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STOCKADE — 뉴스 투자 게임</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f0f4f8; --surface:#e2e8f0; --card:#ffffff; --border:#cbd5e0;
+  --accent:#0d7a52; --accent2:#c0392b; --accent3:#b7770d; --accent4:#2563eb;
+  --text:#1a202c; --muted:#718096; --up:#0d7a52; --down:#c0392b;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(37,99,235,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,0.04) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+.container{max-width:860px;margin:0 auto;padding:0 20px;position:relative;z-index:1;}
+
+/* HEADER */
+header{border-bottom:1px solid var(--border);padding:16px 0 0;position:sticky;top:0;background:rgba(240,244,248,0.96);backdrop-filter:blur(14px);z-index:100;}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;}
+.logo{font-family:'Space Mono',monospace;font-size:1.25rem;font-weight:700;letter-spacing:0.1em;color:var(--accent4);}
+.logo span{color:var(--text);}
+.header-right{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.stat-pill{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-family:'Space Mono',monospace;font-size:0.78rem;box-shadow:0 1px 3px rgba(0,0,0,0.06);}
+.stat-pill .lbl{color:var(--muted);font-size:0.65rem;display:block;}
+.stat-pill .val{color:var(--text);font-weight:700;}
+.day-badge{background:var(--accent4);color:#fff;font-family:'Space Mono',monospace;font-size:0.72rem;font-weight:700;padding:5px 13px;border-radius:20px;letter-spacing:0.05em;}
+.submit-btn{background:var(--accent3);color:#fff;border:none;font-family:'Space Mono',monospace;font-size:0.78rem;font-weight:700;padding:8px 16px;border-radius:8px;cursor:pointer;transition:all .15s;}
+.submit-btn:hover{opacity:.85;transform:scale(1.03);}
+
+/* NAV */
+.nav-tabs{display:flex;gap:0;}
+.nav-tab{padding:10px 22px;background:none;border:none;font-family:'Space Mono',monospace;font-size:0.76rem;font-weight:700;color:var(--muted);cursor:pointer;letter-spacing:.08em;border-bottom:2px solid transparent;transition:all .15s;}
+.nav-tab.active{color:var(--accent4);border-bottom-color:var(--accent4);}
+.nav-tab:hover:not(.active){color:var(--text);}
+
+/* PAGES */
+.page{display:none;} .page.active{display:block;}
+main{padding:32px 0 100px;}
+
+/* ASSET BAR */
+.asset-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px;}
+.a-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;position:relative;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.a-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.a-card.c-green::before{background:var(--accent);}
+.a-card.c-blue::before{background:var(--accent4);}
+.a-card.c-yellow::before{background:var(--accent3);}
+.a-card.c-red::before{background:var(--accent2);}
+.a-lbl{font-size:0.7rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;}
+.a-val{font-family:'Space Mono',monospace;font-size:1.25rem;font-weight:700;}
+.a-sub{font-family:'Space Mono',monospace;font-size:0.75rem;margin-top:4px;}
+.a-sub.up{color:var(--up);} .a-sub.down{color:var(--down);}
+
+/* ROUND CARD */
+.round-card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.07);}
+
+/* NEWS HEADER */
+.news-header{padding:22px 24px 18px;border-bottom:1px solid var(--border);position:relative;}
+.news-category{display:inline-flex;align-items:center;gap:6px;font-size:0.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:4px 12px;border-radius:20px;margin-bottom:12px;font-family:'Space Mono',monospace;}
+.cat-positive{background:rgba(13,122,82,.1);color:#0d7a52;border:1px solid rgba(13,122,82,.25);}
+.cat-negative{background:rgba(192,57,43,.1);color:#c0392b;border:1px solid rgba(192,57,43,.25);}
+.cat-neutral{background:rgba(183,119,13,.1);color:#b7770d;border:1px solid rgba(183,119,13,.2);}
+.cat-mixed{background:rgba(37,99,235,.08);color:#2563eb;border:1px solid rgba(37,99,235,.2);}
+
+.news-headline{font-size:1.2rem;font-weight:900;line-height:1.4;margin-bottom:10px;color:var(--text);}
+.news-body{font-size:0.88rem;color:#4a5568;line-height:1.7;}
+
+.news-hint{display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 14px;background:#fffbeb;border-radius:8px;border:1px solid #fde68a;font-size:0.78rem;color:#92400e;}
+.hint-icon{font-size:1rem;}
+
+/* CHOICES */
+.choices-header{padding:14px 24px 10px;font-size:0.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-family:'Space Mono',monospace;border-bottom:1px solid var(--border);background:var(--surface);}
+.choices-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.choice-btn{padding:20px 22px;border:none;background:var(--card);cursor:pointer;transition:all .18s;position:relative;text-align:left;border-right:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--text);}
+.choice-btn:nth-child(2n){border-right:none;}
+.choice-btn:nth-child(3),.choice-btn:nth-child(4){border-bottom:none;}
+.choice-btn:hover:not(:disabled){background:#f7faff;}
+.choice-btn:disabled{cursor:not-allowed;opacity:.5;}
+.choice-btn.selected{background:#eff6ff;border-color:var(--accent4)!important;}
+.choice-btn.selected::before{content:'';position:absolute;inset:0;border:2px solid var(--accent4);border-radius:0;pointer-events:none;}
+
+.choice-num{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.choice-asset-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;font-family:'Space Mono',monospace;}
+.choice-title{font-size:0.95rem;font-weight:700;margin-bottom:4px;color:var(--text);}
+.choice-desc{font-size:0.78rem;color:var(--muted);line-height:1.5;}
+.choice-risk{display:inline-block;font-size:0.65rem;font-weight:700;font-family:'Space Mono',monospace;padding:2px 8px;border-radius:4px;margin-top:8px;letter-spacing:.06em;}
+.risk-high{background:rgba(192,57,43,.1);color:#c0392b;}
+.risk-mid{background:rgba(183,119,13,.1);color:#b7770d;}
+.risk-low{background:rgba(13,122,82,.1);color:#0d7a52;}
+.risk-none{background:rgba(113,128,150,.12);color:var(--muted);}
+
+/* CONFIRM BAR */
+.confirm-bar{padding:16px 24px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.selected-preview{font-size:0.82rem;color:var(--muted);}
+.selected-preview strong{color:var(--text);}
+.confirm-btn{background:var(--accent4);color:#fff;border:none;font-family:'Space Mono',monospace;font-size:0.82rem;font-weight:700;padding:11px 28px;border-radius:9px;cursor:pointer;letter-spacing:.06em;transition:all .15s;}
+.confirm-btn:hover:not(:disabled){background:#1d4ed8;transform:scale(1.02);}
+.confirm-btn:disabled{opacity:.3;cursor:not-allowed;}
+
+/* RESULT OVERLAY */
+.result-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:200;align-items:center;justify-content:center;}
+.result-overlay.show{display:flex;}
+.result-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:36px;max-width:460px;width:95%;text-align:center;animation:popIn .4s cubic-bezier(.34,1.56,.64,1);box-shadow:0 20px 60px rgba(0,0,0,0.15);}
+.result-icon{font-size:3.5rem;margin-bottom:12px;display:block;}
+.result-title{font-size:1.4rem;font-weight:900;margin-bottom:6px;color:var(--text);}
+.result-sub{color:var(--muted);font-size:0.85rem;margin-bottom:24px;}
+.result-chosen{background:var(--surface);border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:0.88rem;text-align:left;border:1px solid var(--border);}
+.result-chosen .rc-label{font-size:0.68rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;font-family:'Space Mono',monospace;}
+.result-chosen .rc-name{font-weight:700;margin-bottom:2px;color:var(--text);}
+.result-chosen .rc-outcome{font-family:'Space Mono',monospace;font-size:1rem;font-weight:700;margin-top:6px;}
+.result-explanation{font-size:0.82rem;color:#4a5568;line-height:1.7;margin-bottom:24px;text-align:left;padding:0 4px;}
+.result-next-btn{background:var(--accent4);color:#fff;border:none;font-family:'Space Mono',monospace;font-size:0.9rem;font-weight:700;padding:13px 32px;border-radius:10px;cursor:pointer;width:100%;letter-spacing:.06em;transition:all .15s;}
+.result-next-btn:hover{background:#1d4ed8;}
+
+/* PORTFOLIO BREAKDOWN */
+.holdings-panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin-bottom:20px;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.holdings-title{font-size:0.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-family:'Space Mono',monospace;margin-bottom:14px;}
+.holding-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);}
+.holding-row:last-child{border-bottom:none;}
+.h-left{display:flex;align-items:center;gap:10px;}
+.h-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;}
+.h-name{font-weight:700;font-size:0.88rem;}
+.h-sub{font-size:0.72rem;color:var(--muted);}
+.h-val{font-family:'Space Mono',monospace;font-weight:700;font-size:0.9rem;text-align:right;}
+
+/* HISTORY */
+.history-panel{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.history-title{padding:16px 22px;font-size:0.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-family:'Space Mono',monospace;border-bottom:1px solid var(--border);background:var(--surface);}
+.history-row{display:grid;grid-template-columns:48px 1fr auto;gap:12px;padding:12px 22px;border-bottom:1px solid var(--border);align-items:center;font-size:0.82rem;}
+.history-row:last-child{border-bottom:none;}
+.h-day{font-family:'Space Mono',monospace;color:var(--muted);font-size:0.72rem;}
+.h-choice{font-weight:700;color:var(--text);}
+.h-result{font-family:'Space Mono',monospace;font-weight:700;font-size:0.82rem;}
+
+/* ── DASHBOARD ── */
+.dashboard-wrap{padding:28px 0 80px;}
+.db-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;}
+.db-title{font-size:1.5rem;font-weight:900;color:var(--text);}
+.db-sub{color:var(--muted);font-size:0.82rem;margin-top:4px;}
+.clear-btn{background:transparent;border:1px solid var(--accent2);color:var(--accent2);font-family:'Space Mono',monospace;font-size:0.72rem;padding:7px 14px;border-radius:8px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.clear-btn:hover{background:var(--accent2);color:#fff;}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin-bottom:32px;min-height:180px;}
+.podium-item{display:flex;flex-direction:column;align-items:center;flex:1;max-width:200px;animation:popIn .5s cubic-bezier(.34,1.56,.64,1) backwards;}
+.podium-name{font-weight:700;font-size:0.88rem;margin-bottom:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px;color:var(--text);}
+.podium-val{font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--muted);margin-bottom:4px;}
+.podium-pct{font-family:'Space Mono',monospace;font-size:0.9rem;font-weight:700;margin-bottom:8px;}
+.podium-block{width:100%;border-radius:10px 10px 0 0;display:flex;align-items:center;justify-content:center;font-size:2.2rem;}
+.p1{background:linear-gradient(180deg,#ffd700,#b8860b);height:110px;}
+.p2{background:linear-gradient(180deg,#c0c0c0,#808080);height:80px;}
+.p3{background:linear-gradient(180deg,#cd7f32,#8b4513);height:60px;}
+.rank-table{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+.rank-head{display:grid;grid-template-columns:52px 1fr 160px 130px 100px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);font-size:0.66rem;color:var(--muted);letter-spacing:.1em;font-family:'Space Mono',monospace;}
+.rank-row{display:grid;grid-template-columns:52px 1fr 160px 130px 100px;padding:14px 20px;border-bottom:1px solid var(--border);align-items:center;animation:fadeIn .3s ease backwards;}
+.rank-row:last-child{border-bottom:none;}
+.rank-row:hover{background:#f7faff;}
+.rn{font-family:'Space Mono',monospace;font-weight:700;color:var(--muted);}
+.rn.g{color:#d4a017;}.rn.s{color:#718096;}.rn.b{color:#9c6a2e;}
+.rp{font-weight:700;font-size:0.9rem;color:var(--text);}.rd{color:var(--muted);font-size:0.72rem;margin-top:2px;}
+.ra{font-family:'Space Mono',monospace;font-weight:700;color:var(--text);}
+.rb-wrap{height:3px;background:var(--border);border-radius:2px;margin-top:5px;}
+.rb{height:3px;border-radius:2px;}
+.rpct{font-family:'Space Mono',monospace;font-weight:700;}
+.rt{color:var(--muted);font-size:0.72rem;}
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted);}
+.empty-state .ei{font-size:3rem;margin-bottom:12px;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
+.modal-overlay.show{opacity:1;pointer-events:all;}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px;width:400px;max-width:95vw;transform:translateY(20px);transition:transform .25s;box-shadow:0 20px 60px rgba(0,0,0,0.15);}
+.modal-overlay.show .modal{transform:translateY(0);}
+.modal-title{font-size:1.25rem;font-weight:900;margin-bottom:6px;color:var(--text);}
+.modal-sub{color:var(--muted);font-size:0.82rem;margin-bottom:22px;}
+.modal-box{background:var(--surface);border-radius:12px;padding:18px;margin-bottom:20px;text-align:center;border:1px solid var(--border);}
+.modal-total{font-family:'Space Mono',monospace;font-size:2rem;font-weight:700;margin:4px 0;}
+.modal-pct{font-family:'Space Mono',monospace;font-size:1.1rem;font-weight:700;}
+.modal-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:1rem;padding:12px 16px;border-radius:10px;outline:none;margin-bottom:14px;transition:border-color .15s;}
+.modal-input:focus{border-color:var(--accent4);box-shadow:0 0 0 3px rgba(37,99,235,.1);}
+.modal-input::placeholder{color:var(--muted);}
+.modal-ok{width:100%;padding:14px;background:var(--accent4);color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:900;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:background .15s;}
+.modal-ok:hover{background:#1d4ed8;}
+.modal-cancel{text-align:center;margin-top:12px;color:var(--muted);font-size:0.8rem;cursor:pointer;text-decoration:underline;}
+
+/* TOAST */
+.toast{position:fixed;bottom:30px;right:30px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 20px;font-size:0.85rem;z-index:999;opacity:0;transform:translateY(20px);transition:all .3s;pointer-events:none;max-width:280px;white-space:pre-line;box-shadow:0 4px 20px rgba(0,0,0,0.12);}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.success{border-color:var(--accent);border-left:4px solid var(--accent);}
+.toast.error{border-color:var(--accent2);border-left:4px solid var(--accent2);}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{from{transform:scale(.65);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* URL 설정 모달 */
+.setup-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:600;display:flex;align-items:center;justify-content:center;}
+.setup-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:36px;width:460px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,0.18);}
+.setup-title{font-size:1.3rem;font-weight:900;color:var(--text);margin-bottom:6px;}
+.setup-sub{font-size:0.85rem;color:var(--muted);margin-bottom:24px;line-height:1.6;}
+.setup-label{font-size:0.78rem;font-weight:700;color:var(--text);margin-bottom:6px;display:block;}
+.setup-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:0.85rem;padding:12px 16px;border-radius:10px;outline:none;margin-bottom:8px;transition:border-color .15s;}
+.setup-input:focus{border-color:var(--accent4);box-shadow:0 0 0 3px rgba(37,99,235,.1);}
+.setup-input::placeholder{color:var(--muted);}
+.setup-hint{font-size:0.75rem;color:var(--muted);margin-bottom:20px;line-height:1.6;}
+.setup-btn-row{display:flex;gap:10px;}
+.setup-ok{flex:1;padding:13px;background:var(--accent4);color:#fff;border:none;border-radius:10px;font-size:0.95rem;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:background .15s;}
+.setup-ok:hover{background:#1d4ed8;}
+.setup-skip{padding:13px 18px;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:10px;font-size:0.88rem;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+.setup-skip:hover{background:var(--border);}
+.setup-status{margin-top:12px;font-size:0.8rem;text-align:center;min-height:18px;}
+.setup-status.ok{color:var(--accent);}
+.setup-status.err{color:var(--accent2);}
+.url-badge{display:inline-flex;align-items:center;gap:5px;font-size:0.68rem;font-family:'Space Mono',monospace;padding:4px 10px;border-radius:12px;cursor:pointer;font-weight:700;border:none;transition:all .15s;}
+.url-badge.on{background:rgba(13,122,82,.12);color:var(--accent);}
+.url-badge.off{background:rgba(113,128,150,.12);color:var(--muted);}
+
+@media(max-width:700px){
+  .choices-grid{grid-template-columns:1fr;}
+  .choice-btn{border-right:none!important;}
+  .choice-btn:nth-child(3){border-bottom:1px solid var(--border)!important;}
+  .asset-bar{grid-template-columns:1fr 1fr;}
+  .rank-head,.rank-row{grid-template-columns:44px 1fr 130px 90px;}
+  .rt{display:none;}
+  .header-right{gap:8px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container header-inner">
+    <div class="logo">STOCK<span>ADE</span> <span style="font-size:.75rem;color:var(--muted);letter-spacing:.05em;">NEWS</span></div>
+    <div class="header-right">
+      <div class="stat-pill"><span class="lbl">총 자산</span><span class="val" id="hTotal">₩10,000,000</span></div>
+      <div class="stat-pill"><span class="lbl">수익률</span><span class="val" id="hReturn" style="color:var(--up)">+0.00%</span></div>
+      <button class="submit-btn" onclick="openSubmitModal()">🏁 결과 제출</button>
+      <button id="settingsBtn" onclick="openSettings()" title="구글 시트 연결 설정"
+        style="background:none;border:1px solid var(--border);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:1rem;line-height:1;color:var(--muted);transition:all .15s;"
+        onmouseover="this.style.borderColor='var(--accent4)';this.style.color='var(--accent4)'"
+        onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">⚙️</button>
+      <div class="day-badge" id="dayBadge">ROUND 1</div>
+    </div>
+  </div>
+  <div class="container">
+    <div class="nav-tabs">
+      <button class="nav-tab active" id="tabGame" onclick="switchPage('game')">📰 뉴스 게임</button>
+      <button class="nav-tab" id="tabDash" onclick="switchPage('dashboard')">🏆 순위 대시보드</button>
+    </div>
+  </div>
+</header>
+
+<!-- ════════ 게임 ════════ -->
+<div class="page active" id="pageGame">
+<main>
+<div class="container">
+  <div class="asset-bar">
+    <div class="a-card c-green"><div class="a-lbl">💰 현금</div><div class="a-val" id="aCash">₩10,000,000</div></div>
+    <div class="a-card c-blue"><div class="a-lbl">📦 투자 자산</div><div class="a-val" id="aInvest">₩0</div></div>
+    <div class="a-card" id="aReturnCard">
+      <div class="a-lbl">📈 총 자산 / 수익률</div>
+      <div class="a-val" id="aTotal">₩10,000,000</div>
+      <div class="a-sub" id="aPct">+0.00%</div>
+    </div>
+  </div>
+  <div class="round-card" id="roundCard"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px;">
+    <div class="holdings-panel">
+      <div class="holdings-title">보유 자산 현황</div>
+      <div id="holdingsList"><div style="color:var(--muted);font-size:.82rem;text-align:center;padding:20px 0">아직 투자한 자산이 없어요</div></div>
+    </div>
+    <div class="history-panel">
+      <div class="history-title">투자 히스토리</div>
+      <div id="historyList"><div style="color:var(--muted);font-size:.82rem;text-align:center;padding:20px">아직 선택한 라운드가 없어요</div></div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+<!-- ════════ 대시보드 ════════ -->
+<div class="page" id="pageDash">
+<div class="container dashboard-wrap">
+  <div class="db-header">
+    <div><div class="db-title">🏆 순위 대시보드</div><div class="db-sub" id="dbSub">아직 제출된 결과가 없어요</div></div>
+    <button class="clear-btn" onclick="clearResults()">전체 초기화</button>
+  </div>
+  <div id="podiumArea"></div>
+  <div id="rankArea"><div class="empty-state"><div class="ei">📭</div><p>게임 후 <strong style="color:var(--accent3)">🏁 결과 제출</strong>을 눌러주세요!</p></div></div>
+</div>
+</div>
+
+<!-- ════════ 세팅 모달 ════════ -->
+<div id="settingsOverlay" onclick="if(event.target===this)closeSettings()"
+  style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:600;align-items:center;justify-content:center;">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px;width:440px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,0.15);">
+    <div style="font-size:1.1rem;font-weight:900;color:var(--text);margin-bottom:4px;">⚙️ 구글 시트 연결</div>
+    <div style="font-size:0.82rem;color:var(--muted);margin-bottom:22px;">Apps Script URL 저장 후 나오는 <strong>공유 주소</strong>로 QR을 만들어 배포하세요.<br>플레이어들은 QR만 찍으면 자동으로 시트에 연결돼요.</div>
+    <input id="settingsUrlInput" type="text" placeholder="https://script.google.com/macros/s/...../exec"
+      style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:0.88rem;padding:12px 14px;border-radius:10px;outline:none;margin-bottom:10px;transition:border-color .15s;box-sizing:border-box;"
+      onfocus="this.style.borderColor='var(--accent4)';this.style.boxShadow='0 0 0 3px rgba(37,99,235,.1)'"
+      onblur="this.style.borderColor='var(--border)';this.style.boxShadow='none'"
+      onkeydown="if(event.key==='Enter')saveSettings()">
+    <div style="font-size:0.75rem;color:var(--muted);margin-bottom:18px;line-height:1.6;">
+      💡 Google Sheets → 확장 프로그램 → Apps Script → 배포 → 웹 앱 URL 복사
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button onclick="closeSettings()"
+        style="padding:12px 16px;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:10px;font-size:0.9rem;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;">
+        취소
+      </button>
+      <button onclick="saveSettings()"
+        style="flex:1;padding:12px;background:var(--accent4);color:#fff;border:none;border-radius:10px;font-size:0.95rem;font-weight:700;cursor:pointer;font-family:'Noto Sans KR',sans-serif;">
+        저장
+      </button>
+    </div>
+    <div id="settingsStatus" style="font-size:0.8rem;text-align:center;min-height:18px;margin-bottom:8px;"></div>
+    <!-- 공유 URL 영역 (저장 후 표시) -->
+    <div id="settingsShareRow" style="display:none;">
+      <div style="font-size:0.78rem;font-weight:700;color:var(--text);margin-bottom:6px;">📎 플레이어 공유용 주소 (이걸로 QR 만드세요!)</div>
+      <div style="display:flex;gap:6px;">
+        <input id="settingsShareUrl" type="text" readonly
+          style="flex:1;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:0.75rem;padding:9px 12px;border-radius:8px;outline:none;box-sizing:border-box;">
+        <button onclick="copyShareUrl()"
+          style="padding:9px 14px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;white-space:nowrap;font-family:'Noto Sans KR',sans-serif;">
+          복사
+        </button>
+      </div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-top:6px;">👆 복사 후 <a href="https://qr.io" target="_blank" style="color:var(--accent4);">qr.io</a> 에서 QR 생성 → 학생들에게 공유!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ 결과 오버레이 ════════ -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-card">
+    <span class="result-icon" id="resIcon">📊</span>
+    <div class="result-title" id="resTitle">—</div>
+    <div class="result-sub" id="resSub">—</div>
+    <div class="result-chosen">
+      <div class="rc-label">선택한 전략</div>
+      <div class="rc-name" id="resChoiceName">—</div>
+      <div class="rc-outcome" id="resOutcome">—</div>
+    </div>
+    <div class="result-explanation" id="resExplanation">—</div>
+    <button class="result-next-btn" id="resNextBtn" onclick="nextRound()">다음 라운드 →</button>
+  </div>
+</div>
+
+<!-- ════════ 제출 모달 ════════ -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title">🏁 결과 제출</div>
+    <div class="modal-sub">이름을 입력하고 순위표에 등록하세요.</div>
+    <div class="modal-box">
+      <div style="font-size:.7rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">최종 자산</div>
+      <div class="modal-total" id="mTotal">—</div>
+      <div class="modal-pct" id="mPct">—</div>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:8px" id="mRounds">—</div>
+    </div>
+    <input class="modal-input" id="playerName" type="text" placeholder="이름 또는 닉네임" maxlength="20">
+    <button class="modal-ok" onclick="submitResult()">📊 순위표에 등록</button>
+    <div class="modal-cancel" onclick="closeModal()">취소</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EVENTS = [
+  {
+    id:'semi_priced_in',
+    category:'positive', catLabel:'📈 반도체 호재',
+    headline:'SK하이닉스, HBM3E 엔비디아 독점 공급 계약 체결 — 역대 최대 규모',
+    body:'SK하이닉스가 엔비디아와 HBM3E 메모리 5년 독점 공급 계약을 체결했다고 공시했다. 시장은 이미 수 주 전부터 관련 루머가 돌았고, 어제 주가는 이미 +11% 급등한 상태다.',
+    hint:'⚠️ 좋은 뉴스지만 주가가 이미 어제 11% 올랐어요. "소문에 사고 뉴스에 팔아라"는 말이 있습니다.',
+    choices:[
+      {id:'buy_semi', icon:'💙', color:'#1e6eb5', title:'호재니까 반도체 ETF 추가 매수', desc:'계약 규모가 크니 더 오를 것이라 판단해 집중 매수', risk:'high', riskLabel:'고위험',
+       outcome:{mul:0.84, label:'-16.0%', icon:'💸', title:'뉴스에 팔았어야 했는데…', sub:'호재가 이미 주가에 반영된 상태였어요.', explain:'"소문에 사고 뉴스에 팔아라." 계약 루머로 전날 11% 급등한 주가에 추가 매수하자 차익실현 물량이 쏟아지며 -16% 급락했습니다. 호재가 공개될 때 이미 늦은 경우가 많습니다.'}},
+      {id:'sell_semi', icon:'💰', color:'#00a5a5', title:'보유 중이던 반도체 주식 매도', desc:'뉴스 공개 시점이 매도 타이밍이라고 판단', risk:'mid', riskLabel:'역발상 전략',
+       outcome:{mul:1.16, label:'+16.0%', icon:'🎯', title:'역발상 적중!', sub:'차익실현 타이밍을 잡았어요!', explain:'호재가 뉴스로 공식화된 날 매도하는 "뉴스에 팔아라" 전략이 적중했습니다. 주가가 급락하기 전 수익을 챙겼습니다.'}},
+      {id:'buy_bond', icon:'📜', color:'#6b6b80', title:'국채 매입 (관망)', desc:'주가가 이미 많이 올랐으니 안전자산으로 대피', risk:'low', riskLabel:'저위험',
+       outcome:{mul:1.02, label:'+2.0%', icon:'🛡️', title:'손실은 피했어요', sub:'국채는 안전하게 지켰습니다.', explain:'무리한 추격매수 대신 안전자산을 선택해 반도체 급락 피해를 피했습니다. 수익은 적지만 손실도 없었습니다.'}},
+      {id:'buy_other', icon:'🏭', color:'#c850a0', title:'반도체 장비주 매수', desc:'HBM 공급 확대로 장비 수요도 증가할 것으로 판단', risk:'high', riskLabel:'간접 수혜 기대',
+       outcome:{mul:0.91, label:'-9.0%', icon:'😬', title:'같이 하락했어요', sub:'반도체 전체 섹터가 조정받았습니다.', explain:'완성품(HBM) 뉴스가 이미 반영되면서 장비주도 동반 조정을 받았습니다. 섹터 전체가 단기 과열 상태였습니다.'}}
+    ]
+  },
+  {
+    id:'rate_hike_trap',
+    category:'negative', catLabel:'📉 금리 인상 충격',
+    headline:'연준, 예상 깬 자이언트스텝 — 기준금리 0.75%p 인상',
+    body:'연준이 시장 예상(0.5%p)을 훨씬 뛰어넘는 0.75%p 인상을 단행했다. 나스닥이 장중 -5% 급락하며 공포 분위기가 극에 달했다. 그런데 연준 의장은 "이번이 마지막 빅스텝"이라는 발언도 함께 남겼다.',
+    hint:'⚠️ 나스닥이 -5% 폭락 중입니다. 그런데 연준 의장이 "마지막 빅스텝"이라고 했어요. 바닥일까요, 더 떨어질까요?',
+    choices:[
+      {id:'buy_dip', icon:'💻', color:'#4d9fff', title:'폭락한 기술주 저가 매수', desc:'"마지막 인상"이라는 말에 기술주 저점 매수 시도', risk:'high', riskLabel:'역발상 고위험',
+       outcome:{mul:1.22, label:'+22.0%', icon:'🎯', title:'바닥 매수 성공!', sub:'"마지막 인상" 발언이 반등 신호였어요!', explain:'금리 인상 사이클의 끝을 알리는 신호에 시장이 바닥을 찍고 급반등했습니다. 공포 극점에서의 매수가 적중했습니다.'}},
+      {id:'buy_safe', icon:'🛡️', color:'#6b6b80', title:'국채·달러 안전자산 매수', desc:'금리 상승에 채권 가격 하락 우려로 현금성 자산 보유', risk:'low', riskLabel:'저위험',
+       outcome:{mul:0.96, label:'-4.0%', icon:'😬', title:'생각보다 손해였어요', sub:'금리 인상에 채권 가격도 떨어졌습니다.', explain:'금리 인상 시 채권 가격은 하락합니다. "안전자산"이라고 무조건 오르는 게 아닙니다. 이자율과 채권 가격은 반대로 움직입니다.'}},
+      {id:'buy_finance', icon:'🏦', color:'#00a5a5', title:'은행·금융주 매수', desc:'금리 인상은 은행 예대마진에 호재라고 판단', risk:'mid', riskLabel:'중위험',
+       outcome:{mul:1.05, label:'+5.0%', icon:'😐', title:'소폭 수익', sub:'금융주는 올랐지만 기술주 반등만큼은 아니에요.', explain:'금리 인상은 금융주에 유리하지만, "마지막 인상" 발언 이후 시장 전체가 반등하면서 기술주가 가장 크게 올랐습니다.'}},
+      {id:'sell_all', icon:'🚨', color:'#ff3a6e', title:'전 자산 매도 후 현금 보유', desc:'공황 상태, 모든 자산을 팔고 손실 방어', risk:'none', riskLabel:'패닉셀',
+       outcome:{mul:0.93, label:'-7.0%', icon:'😱', title:'패닉셀 손실', sub:'팔자마자 시장이 반등했어요.', explain:'공포에 팔면 손실이 확정됩니다. 하락 직후 반등하는 "V자 반등"이 일어나며 손실만 확정됐습니다. 패닉셀은 최악의 선택 중 하나입니다.'}}
+    ]
+  },
+  {
+    id:'earnings_sell',
+    category:'mixed', catLabel:'📊 실적 발표',
+    headline:'삼성전자 3분기 영업이익 15조원 — 시장 예상치 "대폭 상회"',
+    body:'삼성전자가 3분기 영업이익 15조원을 기록했다고 발표했다. 시장 컨센서스(12조원)를 3조원 초과한 깜짝 실적이다. 그러나 4분기 가이던스는 "경쟁 심화로 마진 압박 예상"이라는 보수적 전망을 내놨다.',
+    hint:'⚠️ 역대 최고 실적인데 4분기 전망이 부정적이에요. 주가는 이미 실적 발표 전 20% 올라있는 상태입니다.',
+    choices:[
+      {id:'buy_samsung', icon:'💙', color:'#1e6eb5', title:'삼성전자 추가 매수', desc:'역대 최고 실적이니 계속 오를 것으로 판단', risk:'high', riskLabel:'고위험',
+       outcome:{mul:0.79, label:'-21.0%', icon:'💸', title:'어닝 서프라이즈인데 주가는 폭락', sub:'4분기 가이던스가 주가를 끌어내렸습니다.', explain:'"어닝 서프라이즈 후 주가 하락"은 실제로 자주 발생합니다. 현재 실적이 좋아도 미래 전망이 나쁘면 주가는 하락합니다. 이미 20% 오른 상태에서 나쁜 가이던스는 매도 신호입니다.'}},
+      {id:'sell_before', icon:'💰', color:'#00a5a5', title:'실적 발표 직전 매도', desc:'실적이 아무리 좋아도 가이던스 리스크가 있다고 판단', risk:'mid', riskLabel:'선제적 리스크 관리',
+       outcome:{mul:1.21, label:'+21.0%', icon:'🏆', title:'최고의 판단!', sub:'매도 후 주가 폭락을 피했습니다.', explain:'실적 발표 전 주가가 많이 오른 상태에서 미래 가이던스 리스크를 미리 파악하고 매도한 것이 탁월한 선택이었습니다.'}},
+      {id:'buy_bond2', icon:'📜', color:'#6b6b80', title:'국채 매입 (중립)', desc:'불확실성이 크니 안전자산으로 이동', risk:'low', riskLabel:'저위험',
+       outcome:{mul:1.03, label:'+3.0%', icon:'😐', title:'나쁘지 않은 선택', sub:'삼성 폭락은 피했습니다.', explain:'실적 불확실성을 피해 안전자산으로 이동한 것이 결과적으로 옳았습니다. 수익은 적지만 -21% 손실을 피했습니다.'}},
+      {id:'buy_suppliers', icon:'⚙️', color:'#ffd600', title:'삼성 협력사 ETF 매수', desc:'삼성 실적이 좋으면 납품사도 좋을 것이라 판단', risk:'high', riskLabel:'고위험',
+       outcome:{mul:0.86, label:'-14.0%', icon:'💸', title:'같이 하락했어요', sub:'삼성 주가 폭락에 협력사도 동반 하락', explain:'원청 기업의 4분기 마진 압박 전망은 납품사에도 악재로 작용합니다. 삼성이 단가 인하 압박을 넣을 수 있기 때문입니다.'}}
+    ]
+  },
+  {
+    id:'war_nuance',
+    category:'negative', catLabel:'🚨 지정학 리스크',
+    headline:'러-우 전쟁 재확산 — 유럽 에너지 위기 재현 공포',
+    body:'러시아가 우크라이나 에너지 인프라를 전면 공격하면서 유럽 천연가스 가격이 하루 만에 40% 폭등했다. 에너지 관련주 급등이 예상되지만, 글로벌 경기 침체 우려도 동시에 확산되고 있다.',
+    hint:'⚠️ 에너지주는 오를 것 같지만 전쟁이 길어지면 경기침체로 에너지 수요 자체가 줄 수 있습니다.',
+    choices:[
+      {id:'buy_energy', icon:'⛽', color:'#c8a500', title:'에너지·LNG 관련주 집중 매수', desc:'유럽 가스 가격 급등으로 에너지주 수혜 기대', risk:'high', riskLabel:'고위험',
+       outcome:{mul:0.88, label:'-12.0%', icon:'💸', title:'예상과 달리 하락', sub:'경기침체 우려가 에너지 수요 감소로 이어졌어요.', explain:'단기 에너지 가격 급등에도 불구하고, 전쟁 장기화로 글로벌 경기침체 우려가 커지면서 에너지 수요 전망이 악화됐습니다.'}},
+      {id:'buy_gold', icon:'🪙', color:'#c8a500', title:'금 ETF 매수', desc:'지정학 리스크 헤지로 안전자산인 금에 투자', risk:'low', riskLabel:'저위험·안전',
+       outcome:{mul:1.11, label:'+11.0%', icon:'✨', title:'지정학 헤지 성공!', sub:'전쟁 공포에 금값이 올랐어요.', explain:'지정학 리스크가 고조될 때 금은 전통적인 안전피난처입니다. 단순하지만 확실한 헤지 수단이었습니다.'}},
+      {id:'wait', icon:'⏸️', color:'#718096', title:'관망 (현금 보유)', desc:'상황이 너무 복잡해서 이번엔 쉬기로 결정', risk:'none', riskLabel:'무위험',
+       outcome:{mul:1.0, label:'+0.0%', icon:'🤔', title:'나쁜 선택은 아니에요', sub:'복잡한 국면에서 관망도 전략입니다.', explain:'에너지 상승과 경기침체 우려가 충돌하는 복잡한 국면에서는 관망도 훌륭한 전략입니다.'}},
+      {id:'buy_defense', icon:'🛡️', color:'#c0392b', title:'방산주 ETF 집중 매수', desc:'전쟁 장기화로 방위산업 수혜가 클 것으로 판단', risk:'high', riskLabel:'고위험',
+       outcome:{mul:0.93, label:'-7.0%', icon:'😬', title:'예상보다 덜 올랐어요', sub:'방산주는 이미 오를 만큼 올라있었습니다.', explain:'전쟁 재확산 뉴스가 나오기 전, 방산주는 이미 전쟁 발발 초기에 50% 이상 급등한 상태였습니다.'}}
+    ]
+  },
+  {
+    id:'ai_bubble',
+    category:'positive', catLabel:'🤖 AI 열풍',
+    headline:'정부 "AI 국가 전략" 발표 — 5년간 100조원 투자',
+    body:'정부가 AI 산업 육성을 위한 100조원 규모 국가 투자 계획을 발표했다. AI 관련 주식들이 일제히 상한가를 기록하며 시장 전체가 "AI 투자만이 살 길"이라는 분위기다.',
+    hint:'⚠️ 모든 뉴스가 AI를 외치고 있어요. 시장 과열 신호일 수 있습니다. 주가가 이미 3개월 만에 2배 오른 상태입니다.',
+    choices:[
+      {id:'buy_ai_all', icon:'🤖', color:'#4d9fff', title:'AI 관련주 전부 매수', desc:'"AI는 무조건 오른다"는 확신에 전액 투자', risk:'high', riskLabel:'버블 주의',
+       outcome:{mul:0.68, label:'-32.0%', icon:'💥', title:'AI 버블 붕괴!', sub:'과열된 AI 주식이 폭락했습니다.', explain:'"모두가 알고 투자하는 주식은 이미 버블이다." 100조원 투자 발표 후 차익실현 매물이 쏟아지며 AI 버블이 터졌습니다.'}},
+      {id:'buy_value', icon:'📊', color:'#00a5a5', title:'AI 테마와 무관한 가치주 매수', desc:'AI 과열이 우려돼 저평가된 전통 산업 가치주 투자', risk:'mid', riskLabel:'역발상',
+       outcome:{mul:1.14, label:'+14.0%', icon:'🎯', title:'역발상 성공!', sub:'AI 버블 속 가치주가 빛났어요.', explain:'"군중이 한 곳에 몰릴 때 반대로 가라." AI 버블로 자금이 몰리는 동안 소외됐던 가치주가 저평가 매수로 강세를 보였습니다.'}},
+      {id:'buy_partial', icon:'⚖️', color:'#b7770d', title:'AI 주식 일부만 매수 (20%)', desc:'기회는 잡되, 과열 리스크를 감안해 소량만 투자', risk:'mid', riskLabel:'중위험',
+       outcome:{mul:0.93, label:'-7.0%', icon:'😬', title:'소폭 손실', sub:'버블이지만 비중을 줄여 피해를 최소화했어요.', explain:'과열 상황에서 소액 참여는 손실을 줄여줬습니다. AI 주식 비중이 20%였기에 버블 붕괴 충격의 일부만 받았습니다.'}},
+      {id:'wait2', icon:'⏸️', color:'#718096', title:'관망 — "지금은 버블이다"', desc:'모두가 흥분할 때 홀로 냉정하게 현금 보유', risk:'none', riskLabel:'현명한 관망',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😌', title:'버블을 피했어요', sub:'현금이 최고의 자산이었습니다.', explain:'"시장이 비이성적으로 흥분했을 때 현금이 왕이다." AI 버블 붕괴 국면에서 관망은 손실 없이 살아남는 최선의 전략이었습니다.'}}
+    ]
+  },
+  {
+    id:'platform_regulation',
+    category:'negative', catLabel:'🏛️ 플랫폼 규제',
+    headline:'공정위, 네이버·카카오 "독점 남용" 과징금 5,000억원 부과',
+    body:'공정거래위원회가 네이버와 카카오에 국내 역대 최대 규모 과징금을 부과했다. IT 업계는 강력히 반발하고 있으며, 항소 의사를 밝혔다. 일각에선 "추가 규제가 이어질 것"이라는 우려도 나온다.',
+    hint:'⚠️ 과징금 부과는 분명한 악재입니다. 그런데 규제 불확실성이 제거됐다는 시각도 있어요.',
+    choices:[
+      {id:'sell_platform', icon:'📵', color:'#c0392b', title:'네이버·카카오 즉시 매도', desc:'규제 악재에 추가 하락 예상, 빠르게 손절', risk:'mid', riskLabel:'손절 전략',
+       outcome:{mul:0.88, label:'-12.0%', icon:'💸', title:'팔자마자 반등했어요', sub:'규제 불확실성 해소가 호재로 작용했습니다.', explain:'"나쁜 뉴스가 공개되면 오히려 산다." 5,000억 과징금이 확정되자 더 큰 규제 리스크가 해소됐다는 인식에 주가가 반등했습니다.'}},
+      {id:'buy_platform', icon:'📱', color:'#00a5a5', title:'규제 발표 직후 저가 매수', desc:'"불확실성 해소 = 바닥"이라는 역발상으로 매수', risk:'high', riskLabel:'역발상 고위험',
+       outcome:{mul:1.18, label:'+18.0%', icon:'🎯', title:'역발상 적중!', sub:'규제 확정이 오히려 반등 신호였어요!', explain:'최악의 시나리오가 현실화되면 추가 하락 재료가 소멸됩니다. "악재 공개 = 반등 신호"라는 시장의 역설을 이용한 전략이 적중했습니다.'}},
+      {id:'buy_rival', icon:'🌐', color:'#b7770d', title:'해외 플랫폼 ETF 매수', desc:'국내 규제 강화로 해외 경쟁사 수혜 기대', risk:'mid', riskLabel:'중위험',
+       outcome:{mul:1.07, label:'+7.0%', icon:'😊', title:'괜찮은 선택', sub:'해외 플랫폼이 수혜를 봤어요.', explain:'국내 규제로 네이버·카카오가 위축되자 해외 플랫폼 서비스들이 반사이익을 얻었습니다.'}},
+      {id:'wait3', icon:'⏸️', color:'#718096', title:'관망 (상황 지켜보기)', desc:'규제 방향이 불명확해 투자 보류', risk:'none', riskLabel:'무위험',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😑', title:'관망 선택', sub:'18% 반등 기회를 놓쳤어요.', explain:'규제 악재 발표 후 역설적 반등을 노리는 전략이 있었지만 관망했습니다.'}}
+    ]
+  },
+  {
+    id:'bio_clinical',
+    category:'mixed', catLabel:'💊 임상 결과',
+    headline:'국내 바이오기업 A사, 항암제 임상 3상 "조기 종료" 발표',
+    body:'A사가 개발 중인 신규 항암제가 임상 3상에서 기대했던 효능을 입증하지 못해 조기 종료됐다. 주가는 장중 -60% 폭락 중이다. 그러나 같은 계열 경쟁 기업 B사의 항암제는 오히려 주목받고 있다.',
+    hint:'⚠️ A사는 망했지만 B사는 수혜입니다. 바이오는 기업 선택이 중요합니다.',
+    choices:[
+      {id:'buy_bio_etf', icon:'🧬', color:'#c0392b', title:'바이오 ETF 매수 (분산 투자)', desc:'A사만 망한 거니까 바이오 ETF로 분산 투자', risk:'mid', riskLabel:'분산 투자',
+       outcome:{mul:0.82, label:'-18.0%', icon:'💸', title:'ETF에 A사가 포함됐어요', sub:'A사 폭락이 ETF 전체를 끌어내렸습니다.', explain:'바이오 ETF는 A사 비중이 30%였습니다. ETF 구성 종목을 확인하지 않은 결과, A사 -60% 충격이 ETF 전체에 전이됐습니다.'}},
+      {id:'buy_competitor', icon:'💉', color:'#00a5a5', title:'경쟁사 B사 집중 매수', desc:'A사 실패로 B사의 동일 계열 항암제가 부각될 것', risk:'high', riskLabel:'고위험·정보 기반',
+       outcome:{mul:1.35, label:'+35.0%', icon:'🚀', title:'경쟁사 수혜 정확히 포착!', sub:'A사 실패가 B사 기회였어요!', explain:'임상 실패 소식이 나왔을 때 동일 계열 경쟁 기업을 찾아 투자하는 것이 핵심이었습니다. B사 항암제에 대한 기대감이 폭발하며 +35% 급등했습니다.'}},
+      {id:'sell_all_bio', icon:'🚫', color:'#b7770d', title:'바이오 전 종목 매도', desc:'바이오 섹터 전체가 위험하다고 판단해 전량 매도', risk:'none', riskLabel:'공포 매도',
+       outcome:{mul:0.94, label:'-6.0%', icon:'😬', title:'과잉 반응이었어요', sub:'B사는 올랐는데 같이 팔았습니다.', explain:'A사 실패를 바이오 전체의 문제로 과잉 해석했습니다.'}},
+      {id:'wait4', icon:'⏸️', color:'#718096', title:'관망 (상황 파악 후 결정)', desc:'임상 결과 내용을 분석할 시간을 갖고 대기', risk:'none', riskLabel:'신중한 관망',
+       outcome:{mul:1.0, label:'+0.0%', icon:'🤔', title:'신중한 선택이에요', sub:'B사 35% 기회는 놓쳤지만 손실은 없어요.', explain:'복잡한 상황에서 충분한 분석 없이 움직이지 않은 것은 현명합니다.'}}
+    ]
+  },
+  {
+    id:'good_economy_bad',
+    category:'mixed', catLabel:'📊 경제 지표',
+    headline:'美 고용지표 "서프라이즈" — 실업률 3.2%, 예상치 크게 하회',
+    body:'미국 비농업 고용이 시장 예상의 2배인 50만 명 증가를 기록했다. 경제가 너무 강하다는 신호에 채권 시장이 출렁이고 있다. "연준이 금리 인하를 더 미룰 것"이라는 전망이 나오고 있다.',
+    hint:'⚠️ 고용이 좋으면 보통 주식이 오르는데… 연준이 금리를 더 오래 높게 유지할 수도 있어요.',
+    choices:[
+      {id:'buy_stocks', icon:'📈', color:'#00a5a5', title:'주식 ETF 매수 — "경제 좋으니까 오른다"', desc:'고용이 좋으면 기업 실적도 좋아질 것으로 판단', risk:'high', riskLabel:'상식적 판단',
+       outcome:{mul:0.86, label:'-14.0%', icon:'💸', title:'"좋은 경제 = 주가 하락" 역설!', sub:'금리 인하 지연 우려에 주식이 폭락했습니다.', explain:'"좋은 뉴스가 나쁜 뉴스다." 고용이 너무 강해 연준이 금리 인하를 미루면서 성장주 밸류에이션이 압박받았습니다.'}},
+      {id:'buy_bonds_short', icon:'📉', color:'#4d9fff', title:'단기 국채 매수 (금리 상승 수혜)', desc:'금리 인하 지연으로 단기 국채 수익률이 오를 것', risk:'mid', riskLabel:'금리 시나리오',
+       outcome:{mul:1.12, label:'+12.0%', icon:'💡', title:'금리 시나리오 정확히 읽었어요!', sub:'금리 인하 지연 = 단기채 금리 상승!', explain:'고용 서프라이즈 → 금리 인하 지연 → 단기 국채 수익률 상승. 경제 지표와 금리 관계를 정확히 파악한 전략이었습니다.'}},
+      {id:'buy_dollar2', icon:'💵', color:'#b7770d', title:'달러 ETF 매수', desc:'미국 경제 강세 = 달러 강세로 이어질 것으로 판단', risk:'low', riskLabel:'저위험',
+       outcome:{mul:1.08, label:'+8.0%', icon:'✨', title:'달러 강세 정확히 예측!', sub:'강한 경제 지표에 달러가 급등했습니다.', explain:'미국 경제 강세는 달러 강세로 이어집니다. 복잡한 주식 시장 대신 달러에 직접 투자한 단순하고 강력한 전략이었습니다.'}},
+      {id:'wait5', icon:'⏸️', color:'#718096', title:'관망 — "경제 좋은데 왜 팔아?"', desc:'좋은 경제 지표인데 굳이 움직일 필요 없다고 판단', risk:'none', riskLabel:'무위험',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😑', title:'관망 선택', sub:'주가 하락과 달러 상승 기회를 모두 놓쳤어요.', explain:'좋은 경제 지표가 주식에 나쁠 수 있다는 역설적 관계를 파악하지 못했습니다.'}}
+    ]
+  },
+  {
+    id:'retail_collapse',
+    category:'negative', catLabel:'🏬 유통 위기',
+    headline:'국내 대형 유통그룹 회계 부정 의혹 — 주가 3일 연속 하한가',
+    body:'국내 2위 유통 그룹이 수년간 영업이익을 부풀린 의혹으로 검찰 압수수색을 받았다. 주가는 3일 연속 -30%씩 하락하며 현재 고점 대비 -70%를 기록 중이다. 시장에선 "상장폐지 가능성"까지 거론되고 있다.',
+    hint:'⚠️ -70% 폭락 후 "이제 바닥이겠지"라는 심리가 강합니다. 그러나 회계 부정은 청산 리스크가 있습니다.',
+    choices:[
+      {id:'buy_fallen', icon:'🎰', color:'#c0392b', title:'"바닥 매수" — 저가에 집중 매수', desc:'-70% 폭락, 이제 반등할 것이라 판단해 전액 투자', risk:'high', riskLabel:'극고위험',
+       outcome:{mul:0.40, label:'-60.0%', icon:'💀', title:'상장폐지 직격탄', sub:'회계 부정 기업은 상장폐지까지 갑니다.', explain:'"회계 부정 기업의 주가는 바닥이 없다." -70% 폭락 후에도 상장폐지 가능성이 현실화되며 추가 -60% 폭락했습니다.'}},
+      {id:'short_it', icon:'📉', color:'#4d9fff', title:'인버스 ETF로 추가 하락에 베팅', desc:'회계 부정 = 상장폐지 가능성, 더 떨어질 것으로 판단', risk:'high', riskLabel:'고위험·역발상',
+       outcome:{mul:1.30, label:'+30.0%', icon:'🎯', title:'추가 폭락 예측 적중!', sub:'상장폐지 수순에 인버스 ETF 수익!', explain:'회계 부정 의혹은 대부분 추가 하락으로 이어집니다. 인버스 ETF를 통해 하락에 베팅한 전략이 정확히 적중했습니다.'}},
+      {id:'buy_competitor2', icon:'🏪', color:'#00a5a5', title:'경쟁사(이마트·롯데) ETF 매수', desc:'2위 유통사 붕괴로 점유율 이동 수혜 기대', risk:'mid', riskLabel:'중위험',
+       outcome:{mul:1.15, label:'+15.0%', icon:'👍', title:'경쟁사 반사이익 포착!', sub:'2위 붕괴 = 1위·3위 점유율 상승!', explain:'유통 2위 그룹의 붕괴는 경쟁사에게 직접적인 점유율 이전 기회입니다.'}},
+      {id:'wait6', icon:'⏸️', color:'#718096', title:'관망 — "회계 부정은 건드리지 말자"', desc:'회계 부정 기업 관련 모든 투자를 회피', risk:'none', riskLabel:'현명한 회피',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😌', title:'최고의 판단 중 하나!', sub:'-60% 추가 폭락을 완전히 피했습니다.', explain:'"회계 부정 기업 근처에는 가지 않는다"는 원칙이 -60% 추가 손실을 막아줬습니다.'}}
+    ]
+  },
+  {
+    id:'analyst_wrong',
+    category:'mixed', catLabel:'📑 애널리스트 리포트',
+    headline:'증권사 10곳 동시 발표 — "현대차, 목표주가 50% 상향, 강력 매수"',
+    body:'주요 증권사 10곳이 동시에 현대차에 대해 목표주가를 50% 상향하고 "강력 매수" 의견을 냈다. "전기차 전환 성공, 미국 IRA 수혜 최대"라는 이유다. 개인 투자자들의 매수 주문이 폭주하고 있다.',
+    hint:'⚠️ 애널리스트 10명이 동시에 "강력 매수"라고 할 때는 오히려 조심해야 합니다. 누가 파는 걸까요?',
+    choices:[
+      {id:'buy_hyundai', icon:'🚗', color:'#1e6eb5', title:'현대차 집중 매수 — "전문가 말을 믿자"', desc:'10개 증권사가 동시에 강력 매수라는데 의심할 이유가 없다', risk:'high', riskLabel:'전문가 추종',
+       outcome:{mul:0.77, label:'-23.0%', icon:'💸', title:'전문가도 틀립니다', sub:'애널리스트 매수 의견은 이미 반영된 경우가 많아요.', explain:'"증권사 목표주가 = 이미 늦었다." 리포트 발표 후 -23% 급락했습니다.'}},
+      {id:'sell_on_report', icon:'💰', color:'#00a5a5', title:'매수 리포트 나오자마자 매도', desc:'"증권사 목표주가는 이미 늦었다"는 원칙으로 매도', risk:'mid', riskLabel:'역발상',
+       outcome:{mul:1.23, label:'+23.0%', icon:'🏆', title:'시장의 역설을 이용했어요!', sub:'기관이 팔기 위해 낸 리포트를 역이용했습니다.', explain:'증권사 강력 매수 리포트는 기관들이 고점에서 개인에게 물량을 넘기기 위한 경우가 있습니다.'}},
+      {id:'buy_small', icon:'⚖️', color:'#b7770d', title:'소량만 매수 (10%)', desc:'좋은 뉴스지만 과열 우려로 소량만 참여', risk:'low', riskLabel:'중위험',
+       outcome:{mul:0.95, label:'-5.0%', icon:'😬', title:'소폭 손실로 방어', sub:'소량이라 큰 타격은 없었습니다.', explain:'전문가 의견을 맹신하지 않고 소량만 참여한 것이 -23% 손실을 -5%로 줄여줬습니다.'}},
+      {id:'wait7', icon:'⏸️', color:'#718096', title:'관망 — "모두가 사는 건 위험하다"', desc:'10개 증권사 동시 매수 의견은 오히려 경고 신호', risk:'none', riskLabel:'현명한 관망',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😌', title:'-23% 폭락을 피했어요!', sub:'군중 심리를 거슬렀습니다.', explain:'"모두가 알고 모두가 사는 주식은 이미 버블이다."'}}
+    ]
+  },
+  {
+    id:'dividend_trap',
+    category:'positive', catLabel:'💵 고배당 유혹',
+    headline:'국내 통신 3사, 배당수익률 10% 발표 — "은행 이자의 3배"',
+    body:'SKT·KT·LGU+가 올해 배당수익률 10%를 공시했다. "은행 이자(3.5%)의 3배"라는 타이틀로 개인 투자자 자금이 폭발적으로 유입되고 있다. 그러나 통신업계는 5G 투자비 부담과 가입자 성장 둔화로 영업이익이 감소하고 있다.',
+    hint:'⚠️ 배당이 10%라면 왜 다들 사지 않을까요? 배당수익률이 너무 높을 때는 주가 하락이 원인인 경우가 많습니다.',
+    choices:[
+      {id:'buy_telecom', icon:'📡', color:'#c0392b', title:'통신주 집중 매수 — "10% 배당이다!"', desc:'은행 이자 3배 배당이라니 안 살 이유가 없다', risk:'high', riskLabel:'배당 함정 주의',
+       outcome:{mul:0.83, label:'-17.0%', icon:'💸', title:'배당 함정에 빠졌어요', sub:'10% 배당 받았지만 주가가 27% 떨어졌어요.', explain:'"배당수익률이 너무 높으면 주가 하락이 원인이다."'}},
+      {id:'buy_growth', icon:'📱', color:'#4d9fff', title:'통신 대신 IT 성장주 매수', desc:'배당은 낮지만 성장 가능성이 있는 IT 기업 선택', risk:'mid', riskLabel:'성장 전략',
+       outcome:{mul:1.16, label:'+16.0%', icon:'📈', title:'성장주가 이겼어요!', sub:'배당보다 주가 상승이 더 컸습니다.', explain:'10% 배당을 주는 통신주보다 IT 성장주가 16% 더 올랐습니다.'}},
+      {id:'buy_bond3', icon:'📜', color:'#00a5a5', title:'국채 매입 (안정적 이자 수익)', desc:'불확실한 배당보다 확정적인 국채 이자가 낫다', risk:'low', riskLabel:'저위험',
+       outcome:{mul:1.04, label:'+4.0%', icon:'🛡️', title:'안정적 수익', sub:'확정 이자로 손실 없이 지켰습니다.', explain:'불확실한 고배당 함정을 피하고 확정 이자를 선택한 것이 현명했습니다.'}},
+      {id:'wait8', icon:'⏸️', color:'#718096', title:'관망 — "배당이 너무 높으면 이상하다"', desc:'10% 배당은 무언가 이상하다는 직감으로 보류', risk:'none', riskLabel:'직관적 관망',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😌', title:'-17% 함정을 피했어요!', sub:'"너무 좋은 건 의심해야 한다"는 직관이 옳았습니다.', explain:'"수익률이 너무 좋으면 반드시 이유가 있다."'}}
+    ]
+  },
+  {
+    id:'buffett_buys',
+    category:'positive', catLabel:'👴 큰 손 등장',
+    headline:'"한국의 버핏" 박 회장, OO전자 지분 10% 전격 취득',
+    body:'국내 최고의 가치투자자로 불리는 박 회장이 "5년 이상 장기 보유 목적"으로 OO전자 지분 10%를 매입했다고 공시했다. 그의 투자 이력을 추종하는 개미들이 대거 유입되며 주가는 장중 +20%를 기록 중이다.',
+    hint:'⚠️ 유명 투자자가 샀다는 소식에 주가가 이미 20% 올랐습니다. 지금도 사야 할까요?',
+    choices:[
+      {id:'follow_buffett', icon:'👴', color:'#b7770d', title:'박 회장 따라서 즉시 매수', desc:'최고 투자자가 산 주식이니 무조건 따라 사야 한다', risk:'high', riskLabel:'추종 매매',
+       outcome:{mul:0.85, label:'-15.0%', icon:'💸', title:'추종 매매의 함정', sub:'박 회장은 20% 낮은 가격에 샀습니다.', explain:'박 회장이 산 가격은 +20% 오르기 전 가격입니다. 공시를 보고 쫓아 사면 이미 늦습니다.'}},
+      {id:'wait_pullback', icon:'⏳', color:'#00a5a5', title:'급등 후 조정 시 매수 대기', desc:'좋은 주식이지만 20% 급등 후라 조정을 기다린다', risk:'mid', riskLabel:'타이밍 전략',
+       outcome:{mul:1.13, label:'+13.0%', icon:'👍', title:'인내심이 수익으로!', sub:'조정 후 재매수 타이밍이 왔어요.', explain:'20% 급등 후 기다리자 단기 차익실현 매물로 -10% 조정이 왔고, 그때 매수해 이후 +13% 수익을 얻었습니다.'}},
+      {id:'research_first', icon:'🔍', color:'#4d9fff', title:'직접 분석 후 다른 저평가 주식 발굴', desc:'남 따라 하지 않고 스스로 저평가 주식을 찾는다', risk:'mid', riskLabel:'독립적 판단',
+       outcome:{mul:1.20, label:'+20.0%', icon:'🏆', title:'나만의 분석이 최고!', sub:'직접 발굴한 주식이 더 올랐어요.', explain:'남의 투자를 쫓는 대신 직접 분석해 발굴한 저평가 주식이 더 높은 수익을 냈습니다.'}},
+      {id:'wait9', icon:'⏸️', color:'#718096', title:'관망 — "남 따라 사는 건 투자가 아니다"', desc:'타인의 투자를 맹목적으로 따르는 것은 위험하다고 판단', risk:'none', riskLabel:'독립적 판단',
+       outcome:{mul:1.0, label:'+0.0%', icon:'😌', title:'-15% 함정을 피했어요', sub:'추종 매매의 위험을 인식한 현명한 선택입니다.', explain:'"남이 살 때 함께 사면 남이 팔 때 같이 손해를 본다."'}}
+    ]
+  }
+];
+
+const INITIAL = 10_000_000;
+const STORAGE_KEY = 'stockade_news_v1';
+
+let state = {
+  cash: INITIAL, investValue: 0, round: 1,
+  selectedChoice: null, currentEvent: null, usedEvents: [],
+  holdings: [], history: [], phase: 'choose',
+};
+
+const fmt = n => '₩'+Math.round(n).toLocaleString('ko-KR');
+const fmtP = p => (p>=0?'+':'')+p.toFixed(1)+'%';
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const totalAsset = () => state.cash + state.investValue;
+const returnPct = () => (totalAsset()-INITIAL)/INITIAL*100;
+
+function pickEvent() {
+  const available = EVENTS.filter(e => !state.usedEvents.includes(e.id));
+  if (!available.length) { state.usedEvents = []; return EVENTS[Math.floor(Math.random()*EVENTS.length)]; }
+  return available[Math.floor(Math.random()*available.length)];
+}
+
+function switchPage(p) {
+  document.getElementById('pageGame').classList.toggle('active', p==='game');
+  document.getElementById('pageDash').classList.toggle('active', p==='dashboard');
+  document.getElementById('tabGame').classList.toggle('active', p==='game');
+  document.getElementById('tabDash').classList.toggle('active', p==='dashboard');
+  if(p==='dashboard') renderDashboard();
+}
+
+function renderRound() {
+  const ev = state.currentEvent;
+  const catClass = {positive:'cat-positive',negative:'cat-negative',neutral:'cat-neutral',mixed:'cat-mixed'}[ev.category];
+  let html = `
+    <div class="news-header">
+      <div class="news-category ${catClass}">${ev.catLabel}</div>
+      <div class="news-headline">${esc(ev.headline)}</div>
+      <div class="news-body">${esc(ev.body)}</div>
+      <div class="news-hint"><span class="hint-icon">🔍</span>${esc(ev.hint)}</div>
+    </div>
+    <div class="choices-header">당신의 투자 전략을 선택하세요 (1가지)</div>
+    <div class="choices-grid">`;
+  ev.choices.forEach((c,i) => {
+    const riskClass = {high:'risk-high',mid:'risk-mid',low:'risk-low',none:'risk-none'}[c.risk];
+    const sel = state.selectedChoice === i;
+    html += `
+      <button class="choice-btn ${sel?'selected':''}" onclick="selectChoice(${i})" ${state.phase==='result'?'disabled':''}>
+        <div class="choice-num">
+          <div class="choice-asset-icon" style="background:${c.color}18;color:${c.color};border:1px solid ${c.color}30;">${c.icon}</div>
+          선택지 ${i+1}
+        </div>
+        <div class="choice-title">${esc(c.title)}</div>
+        <div class="choice-desc">${esc(c.desc)}</div>
+        <div class="choice-risk ${riskClass}">${esc(c.riskLabel)}</div>
+      </button>`;
+  });
+  html += `</div>
+    <div class="confirm-bar">
+      <div class="selected-preview" id="selPreview">선택지를 고르면 <strong>확정</strong>할 수 있어요</div>
+      <button class="confirm-btn" id="confirmBtn" onclick="confirmChoice()" disabled>전략 확정 →</button>
+    </div>`;
+  document.getElementById('roundCard').innerHTML = html;
+  document.getElementById('dayBadge').textContent = `ROUND ${state.round}`;
+}
+
+function selectChoice(i) {
+  if(state.phase==='result') return;
+  state.selectedChoice = i;
+  renderRound();
+  const c = state.currentEvent.choices[i];
+  document.getElementById('selPreview').innerHTML = `<strong>${esc(c.icon)} ${esc(c.title)}</strong> 선택됨`;
+  document.getElementById('confirmBtn').disabled = false;
+}
+
+function confirmChoice() {
+  if(state.selectedChoice === null) return;
+  const ev = state.currentEvent;
+  const c = ev.choices[state.selectedChoice];
+  const o = c.outcome;
+  const baseInvest = Math.min(state.cash * 0.30, state.cash);
+  const gain = Math.round(baseInvest * (o.mul - 1));
+  if(o.mul >= 1) {
+    state.cash += gain;
+  } else {
+    const loss = Math.round(baseInvest * (1 - o.mul));
+    state.cash = Math.max(0, state.cash - loss);
+  }
+  const existIdx = state.holdings.findIndex(h=>h.id===c.id);
+  if(existIdx>=0){
+    state.holdings[existIdx].value += gain;
+    state.holdings[existIdx].changePct = o.mul>=1?((o.mul-1)*100):-((1-o.mul)*100);
+  } else if(c.id !== 'wait' && !c.id.startsWith('wait')) {
+    state.holdings.push({ id:c.id, name:c.title, icon:c.icon, color:c.color, value:Math.abs(gain), changePct:o.mul>=1?(o.mul-1)*100:-(1-o.mul)*100 });
+  }
+  state.investValue = state.holdings.reduce((s,h)=>s+Math.max(0,h.value),0);
+  state.history.unshift({ round:state.round, headline:ev.headline, choiceName:c.title, outcomeLabel:o.label, isUp:o.mul>=1 });
+  state.phase = 'result';
+  updateHeader();
+  showResultOverlay(c, o);
+}
+
+function showResultOverlay(c, o) {
+  document.getElementById('resIcon').textContent = o.icon;
+  document.getElementById('resTitle').textContent = o.title;
+  document.getElementById('resSub').textContent = o.sub;
+  document.getElementById('resChoiceName').textContent = `${c.icon} ${c.title}`;
+  document.getElementById('resOutcome').textContent = o.label;
+  document.getElementById('resOutcome').style.color = o.mul>=1?'var(--up)':'var(--down)';
+  document.getElementById('resExplanation').textContent = o.explain;
+  const isLast = state.round >= 10;
+  const btn = document.getElementById('resNextBtn');
+  btn.textContent = isLast ? '🏁 게임 종료 & 결과 보기' : `다음 라운드 (${state.round+1}/10) →`;
+  if(isLast) btn.onclick = () => { closeResultOverlay(); openSubmitModal(); };
+  else btn.onclick = nextRound;
+  document.getElementById('resultOverlay').classList.add('show');
+}
+
+function closeResultOverlay() { document.getElementById('resultOverlay').classList.remove('show'); }
+
+function nextRound() {
+  closeResultOverlay();
+  state.round++;
+  state.phase = 'choose';
+  state.selectedChoice = null;
+  state.usedEvents.push(state.currentEvent.id);
+  state.currentEvent = pickEvent();
+  renderRound();
+  renderHoldings();
+  renderHistory();
+  updateHeader();
+}
+
+function updateHeader() {
+  const total=totalAsset(), pct=returnPct(), up=pct>=0;
+  document.getElementById('hTotal').textContent=fmt(total);
+  document.getElementById('hReturn').textContent=fmtP(pct);
+  document.getElementById('hReturn').style.color=up?'var(--up)':'var(--down)';
+  document.getElementById('aCash').textContent=fmt(state.cash);
+  document.getElementById('aInvest').textContent=fmt(state.investValue);
+  document.getElementById('aTotal').textContent=fmt(total);
+  document.getElementById('aPct').textContent=fmtP(pct);
+  document.getElementById('aPct').className='a-sub '+(up?'up':'down');
+  document.getElementById('aReturnCard').className='a-card '+(up?'c-green':'c-red');
+}
+
+function renderHoldings() {
+  const el=document.getElementById('holdingsList');
+  if(!state.holdings.length){
+    el.innerHTML='<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:20px 0">아직 투자한 자산이 없어요</div>';
+    return;
+  }
+  el.innerHTML=state.holdings.map(h=>{
+    const up=h.changePct>=0;
+    return `<div class="holding-row">
+      <div class="h-left">
+        <div class="h-icon" style="background:${h.color}18;">${h.icon}</div>
+        <div><div class="h-name">${esc(h.name)}</div></div>
+      </div>
+      <div class="h-val" style="color:${up?'var(--up)':'var(--down)'}">${fmtP(h.changePct)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const el=document.getElementById('historyList');
+  if(!state.history.length){
+    el.innerHTML='<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:20px">아직 선택한 라운드가 없어요</div>';
+    return;
+  }
+  el.innerHTML=state.history.slice(0,6).map(h=>`
+    <div class="history-row">
+      <div class="h-day">R${h.round}</div>
+      <div class="h-choice">${esc(h.choiceName)}</div>
+      <div class="h-result" style="color:${h.isUp?'var(--up)':'var(--down)'}">${esc(h.outcomeLabel)}</div>
+    </div>`).join('');
+}
+
+function openSubmitModal(){
+  const tot=totalAsset(),pct=returnPct(),up=pct>=0;
+  document.getElementById('mTotal').textContent=fmt(tot);
+  document.getElementById('mTotal').style.color=up?'var(--up)':'var(--down)';
+  document.getElementById('mPct').textContent=fmtP(pct);
+  document.getElementById('mPct').style.color=up?'var(--up)':'var(--down)';
+  document.getElementById('mRounds').textContent=`${state.round}라운드 진행 · 초기자금 ${fmt(INITIAL)}`;
+  document.getElementById('playerName').value='';
+  document.getElementById('modalOverlay').classList.add('show');
+  setTimeout(()=>document.getElementById('playerName').focus(),280);
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); }
+document.getElementById('playerName').addEventListener('keydown',e=>{if(e.key==='Enter')submitResult();});
+
+// ── Google Sheets URL 설정 ──
+// URL에서 읽기 (플레이어) → localStorage에서 읽기 (관리자 설정) 순서
+const SHEETS_URL_KEY = 'stockade_sheets_url';
+
+function getSheetURL() {
+  // 1순위: URL 파라미터 ?s=... (QR로 공유된 경우)
+  const param = new URLSearchParams(window.location.search).get('s');
+  if (param) return decodeURIComponent(param);
+  // 2순위: localStorage (같은 기기 관리자)
+  return localStorage.getItem(SHEETS_URL_KEY) || '';
+}
+
+let SHEETS_URL = getSheetURL();
+
+function openSettings() {
+  document.getElementById('settingsUrlInput').value = localStorage.getItem(SHEETS_URL_KEY) || '';
+  document.getElementById('settingsStatus').textContent = '';
+  document.getElementById('settingsShareUrl').textContent = '';
+  document.getElementById('settingsShareRow').style.display = 'none';
+  const ol = document.getElementById('settingsOverlay');
+  ol.style.display = 'flex';
+  setTimeout(() => document.getElementById('settingsUrlInput').focus(), 150);
+}
+
+function closeSettings() {
+  document.getElementById('settingsOverlay').style.display = 'none';
+}
+
+function saveSettings() {
+  const input = document.getElementById('settingsUrlInput').value.trim();
+  const st = document.getElementById('settingsStatus');
+
+  if (input && !input.startsWith('https://script.google.com/macros/s/')) {
+    st.style.color = 'var(--accent2)';
+    st.textContent = '❌ Apps Script URL 형식이 아니에요.';
+    return;
+  }
+
+  SHEETS_URL = input;
+  if (input) {
+    localStorage.setItem(SHEETS_URL_KEY, input);
+    // QR용 공유 URL 생성
+    const shareUrl = window.location.origin + window.location.pathname + '?s=' + encodeURIComponent(input);
+    document.getElementById('settingsShareUrl').value = shareUrl;
+    document.getElementById('settingsShareRow').style.display = 'block';
+    st.style.color = 'var(--accent)';
+    st.textContent = '✅ 저장 완료! 아래 주소로 QR을 만들어 공유하세요.';
+  } else {
+    localStorage.removeItem(SHEETS_URL_KEY);
+    document.getElementById('settingsShareRow').style.display = 'none';
+    st.style.color = 'var(--muted)';
+    st.textContent = '연결이 해제됐어요.';
+  }
+}
+
+function copyShareUrl() {
+  const input = document.getElementById('settingsShareUrl');
+  input.select();
+  document.execCommand('copy');
+  showToast('주소가 복사됐어요! QR 사이트에 붙여넣으세요.', 'success');
+}
+
+function submitResult(){
+  const name=document.getElementById('playerName').value.trim();
+  if(!name){showToast('이름을 입력해주세요!','error');return;}
+
+  // Google Sheets로 데이터 전송
+  if(SHEETS_URL){
+    fetch(SHEETS_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: JSON.stringify({
+        name,
+        total: totalAsset(),
+        pct: returnPct(),
+        rounds: state.round
+      }),
+      headers: { 'Content-Type': 'application/json' }
+    }).catch(()=>{});
+  }
+
+  const results=loadResults();
+  results.push({name,total:totalAsset(),pct:returnPct(),rounds:state.round,time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});
+  saveResults(results);
+  closeModal();
+  showToast(`🎉 ${name}님 등록 완료!\n대시보드에서 순위를 확인해보세요.`,'success');
+  setTimeout(()=>switchPage('dashboard'),1100);
+}
+
+function loadResults(){ try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');}catch{return[];} }
+function saveResults(a){ localStorage.setItem(STORAGE_KEY,JSON.stringify(a)); }
+function clearResults(){ if(!confirm('모든 결과를 초기화할까요?'))return; localStorage.removeItem(STORAGE_KEY); renderDashboard(); showToast('순위표가 초기화됐어요.','success'); }
+
+function renderDashboard(){
+  const results=loadResults().sort((a,b)=>b.total-a.total);
+  document.getElementById('dbSub').textContent=results.length?`참가자 ${results.length}명 · 총 자산 기준 순위`:'아직 제출된 결과가 없어요';
+  const pod=document.getElementById('podiumArea');
+  if(!results.length){
+    pod.innerHTML='';
+    document.getElementById('rankArea').innerHTML='<div class="empty-state"><div class="ei">📭</div><p>게임 후 <strong style="color:var(--accent3)">🏁 결과 제출</strong>을 눌러주세요!</p></div>';
+    return;
+  }
+  const top=results.slice(0,Math.min(3,results.length));
+  const medals=['🥇','🥈','🥉'],pc=['p1','p2','p3'];
+  const order=top.length===1?[0]:top.length===2?[1,0]:[1,0,2];
+  let ph='<div class="podium">';
+  order.forEach((idx,di)=>{
+    if(idx>=top.length)return;
+    const r=top[idx],up=r.pct>=0;
+    ph+=`<div class="podium-item" style="animation-delay:${di*.12}s">
+      <div class="podium-name">${esc(r.name)}</div>
+      <div class="podium-val">${fmt(r.total)}</div>
+      <div class="podium-pct" style="color:${up?'var(--up)':'var(--down)'}">${fmtP(r.pct)}</div>
+      <div class="podium-block ${pc[idx]}">${medals[idx]}</div>
+    </div>`;
+  });
+  ph+='</div>';
+  pod.innerHTML=ph;
+  const maxT=results[0].total||INITIAL;
+  let th=`<div class="rank-table"><div class="rank-head"><div>순위</div><div>참가자</div><div>최종 자산</div><div>수익률</div><div>시간</div></div>`;
+  results.forEach((r,i)=>{
+    const up=r.pct>=0,bw=Math.max(4,Math.round(r.total/maxT*100));
+    const rc=i===0?'g':i===1?'s':i===2?'b':'';
+    th+=`<div class="rank-row" style="animation-delay:${i*.04}s">
+      <div class="rn ${rc}">#${i+1}</div>
+      <div><div class="rp">${esc(r.name)}</div><div class="rd">${r.rounds}라운드</div></div>
+      <div><div class="ra">${fmt(r.total)}</div><div class="rb-wrap"><div class="rb" style="width:${bw}%;background:${up?'var(--up)':'var(--down)'}"></div></div></div>
+      <div class="rpct" style="color:${up?'var(--up)':'var(--down)'}">${fmtP(r.pct)}</div>
+      <div class="rt">${r.time||'—'}</div>
+    </div>`;
+  });
+  th+='</div>';
+  document.getElementById('rankArea').innerHTML=th;
+}
+
+function showToast(msg,type){
+  const t=document.getElementById('toast'); t.textContent=msg; t.className=`toast ${type} show`;
+  setTimeout(()=>t.className='toast',2800);
+}
+
+state.currentEvent = pickEvent();
+renderRound();
+updateHeader();
+</script>
+</body>
+</html>
